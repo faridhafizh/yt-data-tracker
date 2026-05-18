@@ -1,101 +1,198 @@
-# YouTube Data Usage Detector 📊🎥
+<div align="center">
 
-A premium, highly polished **Google Chrome Extension (Manifest V3)** that automatically estimates, tracks, and displays internet data usage (in MB/GB) for any YouTube video you watch in real time. 
+<!-- LOGO / BANNER -->
+<img src="https://raw.githubusercontent.com/faridhafizh/yt-data-tracker/main/icons/icon.png" alt="YouTube Data Usage Detector Logo" width="120" height="120" />
 
-Built with a gorgeous glassmorphic overlay widget directly in the video player and a robust Slate-dark dashboard inside the extension popup, this extension helps you stay on top of your monthly quota without any heavy performance overhead.
+<h1>YouTube Data Usage Detector</h1>
+
+<p><em>Track your YouTube data consumption in real time — right inside the player.</em></p>
+
+<!-- BADGES -->
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/)
+[![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![CSS3](https://img.shields.io/badge/CSS3-Glassmorphism-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
+[![Chrome Extension](https://img.shields.io/badge/Chrome-Extension-FF6D00?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chrome.google.com/webstore)
+[![License](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-a855f7?style=for-the-badge&logo=git&logoColor=white)](https://github.com/your-username/yt-kuota-detector/pulls)
+
+</div>
 
 ---
 
-## 🎯 Key Features
+## 📖 Overview
 
-*   **⚡ Automatic Resolution Tracking**: Direct DOM checking of `video.videoHeight` yields instant resolution mapping (144p up to 4K), even when the YouTube player is set to "Auto" quality.
-*   **⏩ Playback Speed Scaling**: Automatically scales live data consumption by the current playback speed (e.g., playing at `2.0x` consumes data at double the speed in real-time to match the increased buffer decoding rate!).
-*   **🛠️ Interactive Floating Overlay**:
-    *   **Glassmorphic Design**: Sleek dark overlay with realistic backdrop filters.
-    *   **Minimized Bubble**: Minimize the overlay to a tiny, pulsing, glowing gauge icon so it doesn't block player controls.
-    *   **Drag-and-Drop**: Freely reposition the widget anywhere inside the video container. It automatically saves your custom position and loads it for subsequent videos!
-*   **📉 Smart Buffering Penalty**: Detects timeline jumps (seeks) and adds a small 2.5-second bitrate overhead, representing YouTube's network request to re-buffer the video segment.
-*   **🎯 Monthly Quota & Budget Alerts**:
-    *   Set custom monthly GB data caps.
-    *   Set custom billing cycle reset days.
-    *   Glowing red border alerts and warning badges appear on the overlay if a video’s total size exceeds your remaining monthly data.
-*   **⚙️ Fully Customizable Bitrates**: Modify default bitrates for every quality tier (144p to 4K) using the settings dashboard.
-*   **🔒 Privacy-First**: 100% client-side. No background servers, no tracking scripts, no cloud databases. All stats are securely held in local browser storage (`chrome.storage.local`).
+**YouTube Data Usage Detector** is a privacy-first Chrome Extension that estimates and tracks your internet data consumption for every YouTube video you watch — all in real time, directly inside the player.
+
+Whether you're on a metered mobile hotspot or managing a strict monthly ISP quota, this extension gives you a clear, live picture of how much data your YouTube sessions are actually consuming.
+
+> 🔒 **100% client-side.** No remote servers, no telemetry, no cloud databases. Every byte of your data stays on your device.
+
+---
+
+## ✨ Features
+
+### ⚡ Real-Time Resolution Tracking
+Reads `video.videoHeight` directly from the HTML5 DOM — even when YouTube's player is set to **Auto** quality — and maps it instantly to a matching bitrate tier (144p → 4K).
+
+### ⏩ Playback Speed Scaling
+Playing at 2×? Your data consumption is scaled accordingly. The tracker always reflects your true buffer-decoding rate at any speed.
+
+### 🎨 Interactive Glassmorphic Overlay
+A beautiful floating widget renders directly inside the YouTube player with:
+- **Drag-and-drop repositioning** — place it anywhere in the video area.
+- **Persistent position memory** — your layout preference is saved across videos.
+- **Minimizable bubble mode** — collapse to a tiny pulsing icon when you don't need it.
+
+### 🎯 Monthly Quota & Budget Alerts
+- Set a **custom monthly GB data cap**.
+- Set a **custom billing cycle reset day**.
+- Glowing red border and warning badges appear if a video's total data exceeds your remaining quota.
+
+### 📉 Smart Seek/Buffering Penalty
+Detects timeline jumps (seeks) and automatically adds a 2.5-second bitrate overhead to account for YouTube's real-world re-buffering requests.
+
+### ⚙️ Fully Customizable Bitrates
+Override the default bitrates for any quality tier (144p through 4K) from the extension's popup settings dashboard.
+
+### 📊 Slate-Dark Popup Dashboard
+A polished dashboard inside the extension popup displays:
+- Live circular progress gauge for your remaining monthly quota.
+- Per-session and cumulative monthly usage statistics.
+- Editable bitrate and quota settings.
+
+---
+
+## 🧠 How Data Estimation Works
+
+### Default Bitrate Table
+
+YouTube uses adaptive DASH streaming. The extension uses these realistic stable-stream averages:
+
+| Quality | Bitrate        |
+|---------|----------------|
+| 144p    | 100 kbps       |
+| 240p    | 300 kbps       |
+| 360p    | 700 kbps       |
+| 480p    | 1,000 kbps (1 Mbps)  |
+| 720p    | 2,500 kbps (2.5 Mbps)|
+| 1080p   | 5,000 kbps (5 Mbps)  |
+| 1440p   | 8,000 kbps (8 Mbps)  |
+| 4K      | 20,000 kbps (20 Mbps)|
+
+### Conversion Formula
+
+To convert a bitrate $B$ (kbps) into a data rate $D$ (MB/sec):
+
+$$D = \frac{B \times 1000}{8 \times 1024 \times 1024} \approx B \times 0.000119209 \text{ MB/sec}$$
+
+**Example — 1080p video at 5,000 kbps:**
+
+$$D = \frac{5000 \times 1000}{8 \times 1048576} \approx 0.596 \text{ MB/sec}$$
+
+| Duration | Estimated Usage |
+|----------|----------------|
+| 1 minute | ~35.76 MB      |
+| 1 hour   | ~2,145.8 MB (~2.1 GB) |
 
 ---
 
 ## 📁 Project Structure
 
 ```
-d:\Projects\yt-kuota-detector/
-├── manifest.json         # Extension manifest metadata (Manifest V3)
-├── background.js        # Service worker managing defaults & monthly resets
-├── content.js           # Content observer, telemetry tracking, and UI injection
-├── content.css          # Styled styles for the player glass overlay
-├── popup.html           # Slate dark popover dashboard UI
-├── popup.js             # Logic for popup widgets and storage interfaces
-├── styles.css           # Styling for the popup interface
-└── README.md            # Installation & calculation documentation (this file)
+yt-kuota-detector/
+├── manifest.json       # Extension metadata — Manifest V3
+├── background.js       # Service worker: defaults management & monthly quota resets
+├── content.js          # DOM observer, telemetry tracking & overlay UI injection
+├── content.css         # Glassmorphic overlay widget styles
+├── popup.html          # Slate-dark popup dashboard markup
+├── popup.js            # Popup widget logic & chrome.storage interfaces
+├── styles.css          # Popup interface styling
+└── README.md           # This file
 ```
 
 ---
 
-## 🧠 How the Bitrate Calculation Works
+## 🚀 Installation (Developer / Unpacked Mode)
 
-### 1. Default Bitrates
-YouTube utilizes adaptive streaming (DASH) which varies bitrates dynamically. Our calculations utilize standard, realistic averages for stable streams:
-*   **144p** → `100 kbps`
-*   **240p** → `300 kbps`
-*   **360p** → `700 kbps`
-*   **480p** → `1.0 Mbps` (`1000 kbps`)
-*   **720p** → `2.5 Mbps` (`2500 kbps`)
-*   **1080p** → `5.0 Mbps` (`5000 kbps`)
-*   **1440p** → `8.0 Mbps` (`8000 kbps`)
-*   **4K (2160p)** → `20.0 Mbps` (`20000 kbps`)
+> **Requirements:** Google Chrome 88+ with Manifest V3 support.
 
-### 2. Standard Mathematical Conversion
-*   **$1 \text{ Byte} = 8 \text{ Bits}$**
-*   **$1 \text{ Megabyte (MB)} = 1024 \text{ Kilobytes (KB)} = 1,048,576 \text{ Bytes}$**
-*   **$1 \text{ Gigabyte (GB)} = 1024 \text{ Megabytes (MB)}$**
+**1. Download the source**
 
-Formula to convert a bitrate $B$ (in kbps) into data rate $D$ (in MB/sec):
-$$D = \frac{B \times 1000}{8 \times 1024 \times 1024} \approx B \times 0.000119209 \text{ MB/sec}$$
+```bash
+git clone https://github.com/your-username/yt-kuota-detector.git
+cd yt-kuota-detector
+```
 
-#### 📝 Real-World Example (1080p Video):
-For a **1080p** video ($B = 5000 \text{ kbps}$):
-$$D = \frac{5000 \times 1000}{8 \times 1024 \times 1024} \approx 0.596 \text{ MB/sec}$$
-*   **1 Minute of Playback**: $0.596 \times 60 \approx \mathbf{35.76 \text{ MB}}$
-*   **1 Hour of Playback**: $0.596 \times 3600 \approx \mathbf{2145.8 \text{ MB}} \approx \mathbf{2.1 \text{ GB}}$
+Or download and extract the [latest release ZIP](https://github.com/your-username/yt-kuota-detector/releases/latest).
 
----
+**2. Open the Chrome Extensions page**
 
-## 🚀 Step-by-Step Installation Guide
+Navigate to `chrome://extensions/` in your browser.
 
-Follow these simple steps to load this unpacked extension in your Google Chrome browser:
+**3. Enable Developer Mode**
 
-1.  **Open Chrome Extensions Page**:
-    *   Launch Google Chrome.
-    *   In the URL bar, type **`chrome://extensions/`** and press **Enter**.
-2.  **Enable Developer Mode**:
-    *   In the top-right corner of the Extensions page, locate the **"Developer mode"** toggle switch.
-    *   Click the toggle to turn it **ON** (active).
-3.  **Load the Unpacked Project**:
-    *   In the top-left corner, a menu bar will appear. Click on **"Load unpacked"**.
-    *   A file chooser dialog will pop up.
-    *   Navigate to your local directory: **`d:\Projects\yt-kuota-detector`**.
-    *   Select this folder and click **Select Folder** (or Open).
-4.  **Confirm Activation**:
-    *   You will see **YouTube Data Usage Detector** appear as an active card in your extensions list!
-    *   Pin it to your toolbar by clicking the puzzle icon in the top-right of your browser and selecting the pin next to it.
-5.  **Test It Out!**:
-    *   Go to [YouTube](https://www.youtube.com/) and click on any video watch page (e.g. `https://www.youtube.com/watch?v=dQw4w9WgXcQ`).
-    *   You will immediately see the gorgeous glass overlay appear on the bottom-right of the player!
-    *   Open the toolbar popup to see your real-time circular remaining limit gauge.
+Toggle **Developer mode** on (top-right corner of the Extensions page).
+
+**4. Load the unpacked extension**
+
+Click **Load unpacked**, then select the `yt-kuota-detector/` folder.
+
+**5. Pin the extension**
+
+Click the puzzle icon 🧩 in the Chrome toolbar and pin **YouTube Data Usage Detector** for quick access.
+
+**6. Try it out**
+
+Open any YouTube video (e.g., `https://www.youtube.com/watch?v=dQw4w9WgXcQ`). The glassmorphic overlay will appear in the bottom-right corner of the player immediately.
 
 ---
 
-## 🔒 Permissions & Security Summary
+## 🔒 Permissions
 
-*   `storage`: Used to hold custom settings, current monthly data logs, and floating widget coordinate offsets.
-*   `*://*.youtube.com/*` (Host Permission): Required strictly to check the DOM for HTML5 video elements and inject the floating display widget.
-*   No external analytics or remote APIs are referenced. This extension remains 100% offline, private, and localized.
+| Permission | Purpose |
+|------------|---------|
+| `storage` | Saves custom settings, monthly usage logs, and widget position offsets using `chrome.storage.local` |
+| `*://*.youtube.com/*` | Required to inspect HTML5 `<video>` elements and inject the floating overlay widget |
+
+No external APIs, analytics endpoints, or remote servers are contacted — ever.
+
+---
+
+## 🛠️ Tech Stack
+
+[![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
+[![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![Chrome Extensions API](https://img.shields.io/badge/Chrome%20Extensions%20API-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/)
+[![Service Worker](https://img.shields.io/badge/Service%20Worker-FF6D00?style=flat-square&logo=pwa&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API)
+[![MutationObserver](https://img.shields.io/badge/MutationObserver-DOM%20API-8B5CF6?style=flat-square)](https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver)
+
+---
+
+## 🤝 Contributing
+
+Contributions, bug reports, and feature requests are welcome!
+
+1. Fork this repository.
+2. Create a feature branch: `git checkout -b feat/your-feature-name`
+3. Commit your changes: `git commit -m 'feat: add your feature'`
+4. Push to the branch: `git push origin feat/your-feature-name`
+5. Open a Pull Request.
+
+Please open an issue first for major changes so we can discuss the approach before you invest time building it.
+
+---
+
+## 📄 License
+
+Distributed under the [MIT License](LICENSE). See `LICENSE` for full details.
+
+---
+
+<div align="center">
+
+Made with ❤️ for data-conscious YouTube watchers.
+
+**[⭐ Star this repo](https://github.com/faridhafizh/yt-kuota-detector)** if you find it useful!
+
+</div>

@@ -81,6 +81,19 @@
               <span class="input-unit">DAY</span>
             </div>
           </div>
+          <div class="form-group" style="grid-column: span 2;">
+            <label for="select-reference">Savings Reference Quality</label>
+            <div class="input-container select-container" style="width: 100%;">
+              <select id="select-reference" style="width: 100%; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; padding: 6px; color: white; font-family: inherit; font-size: 11px; font-weight: 600; outline: none; box-sizing: border-box; cursor: pointer;">
+                <option value="360p">360p (SD Standard)</option>
+                <option value="480p">480p (HQ Savings)</option>
+                <option value="720p">720p (HD Savings)</option>
+                <option value="1080p" selected>1080p (FHD Baseline)</option>
+                <option value="1440p">1440p (QHD Baseline)</option>
+                <option value="4K">4K (Ultra HD Baseline)</option>
+              </select>
+            </div>
+          </div>
         </div>
         <div class="settings-actions">
           <button class="btn btn-secondary btn-danger" id="btn-reset-counter" title="Clear accumulated monthly usage data">
@@ -114,14 +127,22 @@
       </div>
     </div>
 
-    <!-- Accordion 3: Statistics -->
+    <!-- Accordion 3: Usage Analytics & Logs -->
     <div class="accordion" id="accordion-stats">
       <div class="accordion-header">
-        <span>Usage Statistics</span>
+        <span>Analytics & Recent Logs</span>
         <svg class="accordion-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </div>
       <div class="accordion-content">
-        <div class="stats-grid">
+        <!-- 7-Day CSS flex chart -->
+        <div class="chart-wrapper">
+          <div class="chart-title">Last 7 Days (MB Used)</div>
+          <div class="bar-chart" id="analytics-bar-chart">
+            <div class="chart-empty-state">No telemetry data recorded yet.</div>
+          </div>
+        </div>
+
+        <div class="stats-grid" style="margin-top: 14px; margin-bottom: 14px;">
           <div class="stat-item">
             <div class="stat-val" id="stat-videos">0</div>
             <div class="stat-lbl">Videos Tracked</div>
@@ -129,6 +150,22 @@
           <div class="stat-item">
             <div class="stat-val" id="stat-avg">0 MB</div>
             <div class="stat-lbl">Avg / Video</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-val" id="stat-saved" style="color: #2ecc71;">0.0 MB</div>
+            <div class="stat-lbl">🍃 Data Saved</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-val" id="stat-ratio" style="color: #33bfff;">0%</div>
+            <div class="stat-lbl">Savings Rate</div>
+          </div>
+        </div>
+
+        <!-- Scrollable Recent Videos Log -->
+        <div class="log-wrapper">
+          <div class="log-title">Recent Stream Log</div>
+          <div class="recent-videos-list" id="recent-videos-list">
+            <div class="log-empty-state">No recent videos watched.</div>
           </div>
         </div>
       </div>

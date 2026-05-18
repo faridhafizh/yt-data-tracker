@@ -14,6 +14,8 @@ let settings = {
   },
   monthlyLimit: 50,
   monthlyUsage: 0,
+  totalSavedMB: 0,
+  referenceResolution: "1080p",
   showFloatingUI: true,
   widgetPosition: null, // {x, y} relative offsets
   widgetMinimized: false,
@@ -24,20 +26,58 @@ let settings = {
 let activeVideo = null;
 let lastTime = 0;
 let sessionUsage = 0;
+let sessionSaved = 0;
 let estimatedTotalMB = 0;
 let currentVideoId = "";
 let isVideoInitialized = false;
 let trackingInterval = null;
+let monitoringInterval = null; // Main tick interval for page observation
 let dragStartX = 0;
 let dragStartY = 0;
 let isDragging = false;
 let trackingDeltaThreshold = 3; // Seconds. If elapsed > threshold, treat as seek
 
 // Load settings and initialize
+// Helper to check if the extension context has been invalidated (e.g. extension updated/reloaded)
+function isContextInvalid() {
+  try {
+    return !chrome.runtime || !chrome.runtime.id;
+  } catch (e) {
+    return true;
+  }
+}
+
+// Clean up all intervals and remove the UI when the context is invalidated
+function cleanup() {
+  console.log("[YouTube Data Detector] Extension context invalidated. Stopping intervals and removing widget...");
+  if (monitoringInterval) {
+    clearInterval(monitoringInterval);
+    monitoringInterval = null;
+  }
+  if (trackingInterval) {
+    clearInterval(trackingInterval);
+    trackingInterval = null;
+  }
+  removeWidget();
+}
+
+// Load settings and initialize
 function init() {
+  if (isContextInvalid()) {
+    cleanup();
+    return;
+  }
   chrome.storage.local.get(
-    ['bitrates', 'monthlyLimit', 'monthlyUsage', 'showFloatingUI', 'widgetPosition', 'widgetMinimized', 'widgetWidth'],
+    ['bitrates', 'monthlyLimit', 'monthlyUsage', 'showFloatingUI', 'widgetPosition', 'widgetMinimized', 'widgetWidth', 'referenceResolution', 'totalSavedMB'],
     (stored) => {
+      if (isContextInvalid()) {
+        cleanup();
+        return;
+      }
+      if (chrome.runtime.lastError) {
+        console.warn("[YouTube Data Detector] Error during initialization:", chrome.runtime.lastError.message);
+        return;
+      }
       if (stored.bitrates) settings.bitrates = stored.bitrates;
       if (stored.monthlyLimit !== undefined) settings.monthlyLimit = stored.monthlyLimit;
       if (stored.monthlyUsage !== undefined) settings.monthlyUsage = stored.monthlyUsage;
@@ -45,6 +85,8 @@ function init() {
       if (stored.widgetPosition !== undefined) settings.widgetPosition = stored.widgetPosition;
       if (stored.widgetMinimized !== undefined) settings.widgetMinimized = stored.widgetMinimized;
       if (stored.widgetWidth !== undefined) settings.widgetWidth = stored.widgetWidth;
+      if (stored.referenceResolution !== undefined) settings.referenceResolution = stored.referenceResolution;
+      if (stored.totalSavedMB !== undefined) settings.totalSavedMB = stored.totalSavedMB;
 
       // Start observing page for video player
       startMonitoring();
@@ -54,6 +96,10 @@ function init() {
 
 // Watch for settings changes dynamically
 chrome.storage.onChanged.addListener((changes, namespace) => {
+  if (isContextInvalid()) {
+    cleanup();
+    return;
+  }
   if (namespace === 'local') {
     let uiChanged = false;
     
@@ -67,6 +113,14 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
     }
     if (changes.monthlyUsage !== undefined) {
       settings.monthlyUsage = changes.monthlyUsage.newValue;
+      uiChanged = true;
+    }
+    if (changes.referenceResolution !== undefined) {
+      settings.referenceResolution = changes.referenceResolution.newValue;
+      uiChanged = true;
+    }
+    if (changes.totalSavedMB !== undefined) {
+      settings.totalSavedMB = changes.totalSavedMB.newValue;
       uiChanged = true;
     }
     if (changes.showFloatingUI !== undefined) {
@@ -92,10 +146,16 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
 // Periodic monitoring of the YouTube page
 function startMonitoring() {
   // Run loop every 1s to detect navigation, active video changes, and handle the widget injection
-  setInterval(handlePageTick, 1000);
+  if (monitoringInterval) clearInterval(monitoringInterval);
+  monitoringInterval = setInterval(handlePageTick, 1000);
 }
 
 function handlePageTick() {
+  if (isContextInvalid()) {
+    cleanup();
+    return;
+  }
+
   // 1. Check if we are on a watch page
   const isWatchPage = window.location.pathname === '/watch';
   
@@ -163,6 +223,7 @@ function setupVideoListeners(video) {
 // Reset session on new video navigation
 function resetSession() {
   sessionUsage = 0;
+  sessionSaved = 0;
   estimatedTotalMB = 0;
   if (activeVideo) {
     lastTime = activeVideo.currentTime;
@@ -198,8 +259,33 @@ function recalculateEstimates() {
   estimatedTotalMB = (activeVideo.duration * bitrateKbps * 1000) / (8 * 1024 * 1024);
 }
 
+// Helper to scrape clean YouTube video title from watch pages
+function getVideoTitle() {
+  const primaryTitleEl = document.querySelector('h1.ytd-watch-metadata') || 
+                         document.querySelector('ytd-watch-metadata h1') ||
+                         document.querySelector('.title.ytd-video-primary-info-renderer h1') ||
+                         document.querySelector('h1.title');
+  if (primaryTitleEl && primaryTitleEl.textContent.trim()) {
+    return primaryTitleEl.textContent.trim();
+  }
+  
+  // Fallback to page title (strip "- YouTube" or similar if present)
+  let docTitle = document.title;
+  if (docTitle) {
+    docTitle = docTitle.replace(/\s*-\s*YouTube\s*/i, '');
+    return docTitle.trim();
+  }
+  
+  return "Unknown Video";
+}
+
 // Track playback usage every second
 function trackPlaybackUsage() {
+  if (isContextInvalid()) {
+    cleanup();
+    return;
+  }
+
   if (!activeVideo) return;
   
   // Check if video is loaded and playing
@@ -223,7 +309,13 @@ function trackPlaybackUsage() {
   const resKey = getResolutionKey(height);
   const bitrateKbps = settings.bitrates[resKey] || 2500;
 
+  // Savings Math: compare active quality bitrate vs reference quality bitrate
+  const refResKey = settings.referenceResolution || "1080p";
+  const refBitrateKbps = settings.bitrates[refResKey] || 5000;
+  const savingsKbps = Math.max(0, refBitrateKbps - bitrateKbps);
+
   let deltaMB = 0;
+  let deltaSavedMB = 0;
 
   // Check if user seeked
   if (elapsed > trackingDeltaThreshold || elapsed < 0) {
@@ -232,27 +324,45 @@ function trackPlaybackUsage() {
     // We add a lightweight buffering overhead (equivalent to 2.5 seconds of streaming)
     const seekOverheadSeconds = 2.5;
     deltaMB = (seekOverheadSeconds * bitrateKbps * 1000) / (8 * 1024 * 1024);
+    deltaSavedMB = (seekOverheadSeconds * savingsKbps * 1000) / (8 * 1024 * 1024);
     console.log(`[YouTube Data Detector] Seek detected (elapsed: ${elapsed.toFixed(2)}s). Adding buffering overhead of ${deltaMB.toFixed(2)} MB`);
   } else {
     // Normal playback. Real-world seconds elapsed = elapsed / playbackRate.
     // The data usage is based on the decoded video data: (elapsed in video timeline) * bitrate.
     // This perfectly and automatically accounts for playback speeds (e.g. 2x consumes twice as fast in real time!)
     deltaMB = (elapsed * bitrateKbps * 1000) / (8 * 1024 * 1024);
+    deltaSavedMB = (elapsed * savingsKbps * 1000) / (8 * 1024 * 1024);
   }
 
-  // Increment session counter
+  // Increment session counters
   sessionUsage += deltaMB;
+  sessionSaved += deltaSavedMB;
   lastTime = currentTime;
 
   // Report usage increment to background worker to accumulate globally
   const isVideoStart = sessionUsage === deltaMB; // Tag first tick of a video
+  const videoTitle = isVideoStart ? getVideoTitle() : "";
+
   chrome.runtime.sendMessage({
     action: "addUsage",
     megabytes: deltaMB,
-    isVideoStart: isVideoStart
+    savedMegabytes: deltaSavedMB,
+    isVideoStart: isVideoStart,
+    videoId: currentVideoId,
+    videoTitle: videoTitle,
+    activeResolution: resKey
   }, (response) => {
-    if (response && response.newUsage !== undefined) {
-      settings.monthlyUsage = response.newUsage;
+    if (chrome.runtime.lastError) {
+      console.warn("[YouTube Data Detector] Error sending message:", chrome.runtime.lastError.message);
+      return;
+    }
+    if (response) {
+      if (response.newUsage !== undefined) {
+        settings.monthlyUsage = response.newUsage;
+      }
+      if (response.newSaved !== undefined) {
+        settings.totalSavedMB = response.newSaved;
+      }
     }
     updateWidgetUI();
   });
@@ -304,6 +414,7 @@ function injectWidget() {
       <div class="yt-widget-badges">
         <span class="yt-widget-badge quality-badge" id="yt-badge-quality">720p</span>
         <span class="yt-widget-badge speed-badge" id="yt-badge-speed">1.0x</span>
+        <span class="yt-widget-badge savings-badge" id="yt-badge-savings" style="display: none;">🍃 0.0 MB</span>
         <span class="yt-widget-badge warning-badge" id="yt-badge-limit-warning" style="display: none;">⚠️ LIMIT!</span>
       </div>
 
@@ -383,11 +494,19 @@ function toggleWidgetVisibility() {
 
 // Minimize / Expand Floating Widget
 function toggleMinimize() {
+  if (isContextInvalid()) {
+    cleanup();
+    return;
+  }
   const widget = document.getElementById('yt-kuota-widget');
   if (!widget) return;
 
   const willMinimize = !widget.classList.contains('minimized');
   chrome.storage.local.set({ widgetMinimized: willMinimize }, () => {
+    if (chrome.runtime.lastError) {
+      console.warn("[YouTube Data Detector] Error toggling minimize:", chrome.runtime.lastError.message);
+      return;
+    }
     settings.widgetMinimized = willMinimize;
     updateWidgetMinimizedState();
   });
@@ -465,7 +584,15 @@ function setupDragAndDrop(widget) {
         
         // Save dragged coordinates in storage
         if (settings.widgetPosition) {
-          chrome.storage.local.set({ widgetPosition: settings.widgetPosition });
+          if (isContextInvalid()) {
+            cleanup();
+            return;
+          }
+          chrome.storage.local.set({ widgetPosition: settings.widgetPosition }, () => {
+            if (chrome.runtime.lastError) {
+              console.warn("[YouTube Data Detector] Error saving widget position:", chrome.runtime.lastError.message);
+            }
+          });
         }
         
         document.removeEventListener('mousemove', onMouseMove);
@@ -563,7 +690,15 @@ function setupResizing(widget) {
 
         // Save resized width in storage
         if (settings.widgetWidth) {
-          chrome.storage.local.set({ widgetWidth: settings.widgetWidth });
+          if (isContextInvalid()) {
+            cleanup();
+            return;
+          }
+          chrome.storage.local.set({ widgetWidth: settings.widgetWidth }, () => {
+            if (chrome.runtime.lastError) {
+              console.warn("[YouTube Data Detector] Error saving widget width:", chrome.runtime.lastError.message);
+            }
+          });
         }
 
         document.removeEventListener('mousemove', onMouseMove);
@@ -588,9 +723,18 @@ function updateWidgetUI() {
   
   const qualityBadge = widget.querySelector('#yt-badge-quality');
   const speedBadge = widget.querySelector('#yt-badge-speed');
+  const savingsBadge = widget.querySelector('#yt-badge-savings');
   
   if (qualityBadge) qualityBadge.textContent = resLabel;
   if (speedBadge) speedBadge.textContent = speedLabel;
+  if (savingsBadge) {
+    if (sessionSaved > 0) {
+      savingsBadge.style.display = '';
+      savingsBadge.textContent = `🍃 ${sessionSaved.toFixed(1)} MB`;
+    } else {
+      savingsBadge.style.display = 'none';
+    }
+  }
 
   // 2. Update Counter
   const sessionInt = Math.floor(sessionUsage);

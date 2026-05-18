@@ -73,7 +73,7 @@ function setupAccordions() {
 // Load storage settings and populate DOM
 function loadSettings() {
   chrome.storage.local.get(
-    ['bitrates', 'monthlyLimit', 'monthlyUsage', 'resetDay', 'showFloatingUI', 'totalVideosTracked'], 
+    ['bitrates', 'monthlyLimit', 'monthlyUsage', 'resetDay', 'showFloatingUI', 'totalVideosTracked', 'referenceResolution', 'totalSavedMB', 'recentVideos', 'dailyUsage'], 
     (data) => {
       const bitrates = data.bitrates || DEFAULT_BITRATES;
       const monthlyLimit = data.monthlyLimit !== undefined ? data.monthlyLimit : 50;
@@ -81,11 +81,18 @@ function loadSettings() {
       const resetDay = data.resetDay !== undefined ? data.resetDay : 1;
       const showFloatingUI = data.showFloatingUI !== undefined ? data.showFloatingUI : true;
       const totalVideosTracked = data.totalVideosTracked || 0;
+      const referenceResolution = data.referenceResolution || "1080p";
+      const totalSavedMB = data.totalSavedMB || 0;
+      const recentVideos = data.recentVideos || [];
+      const dailyUsage = data.dailyUsage || {};
 
       // Populate basic inputs
       document.getElementById('input-limit').value = monthlyLimit;
       document.getElementById('input-reset-day').value = resetDay;
       document.getElementById('toggle-floating-ui').checked = showFloatingUI;
+      
+      const selectRef = document.getElementById('select-reference');
+      if (selectRef) selectRef.value = referenceResolution;
 
       // Render Dynamic Bitrate Inputs
       renderBitrateInputs(bitrates);
@@ -94,7 +101,13 @@ function loadSettings() {
       updateCircularMeter(monthlyUsage, monthlyLimit);
 
       // Render Statistics Card
-      updateStatisticsCard(monthlyUsage, totalVideosTracked);
+      updateStatisticsCard(monthlyUsage, totalVideosTracked, totalSavedMB);
+
+      // Render 7-Day Chart
+      renderAnalyticsChart(dailyUsage);
+
+      // Render Recent Stream Logs
+      renderRecentVideosList(recentVideos);
     }
   );
 }
@@ -154,7 +167,7 @@ function updateCircularMeter(usageMB, limitGB) {
 }
 
 // Update Statistics Accordion Card
-function updateStatisticsCard(usageMB, totalVideos) {
+function updateStatisticsCard(usageMB, totalVideos, savedMB) {
   document.getElementById('stat-videos').textContent = totalVideos;
   
   let avgVal = 0;
@@ -165,6 +178,113 @@ function updateStatisticsCard(usageMB, totalVideos) {
   document.getElementById('stat-avg').textContent = avgVal >= 1024 
     ? `${(avgVal / 1024).toFixed(2)} GB` 
     : `${avgVal} MB`;
+
+  // Display dynamic Leaf Savings
+  const savedValStr = savedMB >= 1024 
+    ? `${(savedMB / 1024).toFixed(2)} GB` 
+    : `${Math.round(savedMB)} MB`;
+  
+  const statSavedEl = document.getElementById('stat-saved');
+  if (statSavedEl) statSavedEl.textContent = savedValStr;
+  
+  // Calculate average savings ratio
+  const totalDecoded = usageMB + savedMB;
+  const savingsRatio = totalDecoded > 0 
+    ? Math.round((savedMB / totalDecoded) * 100) 
+    : 0;
+  
+  const statRatioEl = document.getElementById('stat-ratio');
+  if (statRatioEl) statRatioEl.textContent = `${savingsRatio}%`;
+}
+
+// Render dynamic 7-Day CSS flexbox chart
+function renderAnalyticsChart(dailyUsage) {
+  const chartContainer = document.getElementById('analytics-bar-chart');
+  if (!chartContainer) return;
+  
+  chartContainer.innerHTML = '';
+  
+  const days = [];
+  const daysLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const now = new Date();
+  
+  // Collect last 7 calendar days
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(now.getDate() - i);
+    const dateKey = d.toLocaleDateString('en-CA'); // YYYY-MM-DD
+    const dayName = daysLabels[d.getDay()];
+    const usageMB = dailyUsage[dateKey] || 0;
+    days.push({ key: dateKey, label: dayName, value: usageMB });
+  }
+  
+  const maxVal = Math.max(...days.map(d => d.value), 100); // Baseline max height scale of 100MB
+  let hasData = false;
+  
+  days.forEach(day => {
+    if (day.value > 0) hasData = true;
+    
+    const pctHeight = (day.value / maxVal) * 100;
+    const heightStyle = `${Math.max(2, pctHeight)}%`; // Minimum height baseline
+    
+    const formattedTooltip = day.value >= 1024 
+      ? `${(day.value / 1024).toFixed(2)} GB` 
+      : `${Math.round(day.value)} MB`;
+      
+    const barItem = document.createElement('div');
+    barItem.className = 'chart-bar';
+    barItem.innerHTML = `
+      <div class="bar-fill" style="height: ${heightStyle};">
+        <div class="bar-tooltip">${formattedTooltip}</div>
+      </div>
+      <span class="bar-label">${day.label}</span>
+    `;
+    chartContainer.appendChild(barItem);
+  });
+}
+
+// Render circular history queue of watched streams
+function renderRecentVideosList(recentVideos) {
+  const listContainer = document.getElementById('recent-videos-list');
+  if (!listContainer) return;
+  
+  listContainer.innerHTML = '';
+  
+  if (!recentVideos || recentVideos.length === 0) {
+    listContainer.innerHTML = '<div class="log-empty-state">No recent videos watched.</div>';
+    return;
+  }
+  
+  recentVideos.forEach(video => {
+    const date = new Date(video.timestamp);
+    const formattedTime = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const formattedDate = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    
+    const usageStr = video.usageMB >= 1024 
+      ? `${(video.usageMB / 1024).toFixed(2)} GB` 
+      : `${Math.round(video.usageMB)} MB`;
+      
+    const savingsRatio = video.usageMB + video.savedMB > 0 
+      ? Math.round((video.savedMB / (video.usageMB + video.savedMB)) * 100) 
+      : 0;
+
+    const row = document.createElement('div');
+    row.className = 'video-item';
+    row.innerHTML = `
+      <div class="video-header">
+        <span class="video-title-text" title="${video.title}">${video.title}</span>
+        <span class="video-res-badge">${video.resolution}</span>
+      </div>
+      <div class="video-meta-row">
+        <span>${formattedDate}, ${formattedTime}</span>
+        <span>
+          <span class="video-usage-metrics">${usageStr}</span>
+          ${video.savedMB > 0.05 ? `<span style="color:#2ecc71; margin-left:4px; font-weight:600;">(🍃 -${savingsRatio}%)</span>` : ''}
+        </span>
+      </div>
+    `;
+    listContainer.appendChild(row);
+  });
 }
 
 // Bind Button & Slider Action Events
@@ -247,7 +367,9 @@ function setupEventListeners() {
       chrome.storage.local.set({
         monthlyUsage: 0,
         totalVideosTracked: 0,
-        totalSavedMB: 0
+        totalSavedMB: 0,
+        recentVideos: [],
+        dailyUsage: {}
       }, () => {
         // Refresh popup UI elements
         loadSettings();
@@ -255,6 +377,18 @@ function setupEventListeners() {
       });
     }
   });
+
+  // 6. Save Reference Quality Settings
+  const selectRef = document.getElementById('select-reference');
+  if (selectRef) {
+    selectRef.addEventListener('change', (e) => {
+      const refRes = e.target.value;
+      chrome.storage.local.set({ referenceResolution: refRes }, () => {
+        showToast('Savings Reference Quality updated!');
+        loadSettings();
+      });
+    });
+  }
 }
 
 // Show a temporary toast prompt

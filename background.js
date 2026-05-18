@@ -18,7 +18,10 @@ const DEFAULT_SETTINGS = {
   showFloatingUI: true,      // enable/disable UI box
   lastResetMonth: "",        // Format: YYYY-MM
   totalVideosTracked: 0,
-  totalSavedMB: 0            // estimated MB saved if not watched or similar
+  totalSavedMB: 0,           // estimated MB saved if not watched or similar
+  referenceResolution: "1080p",
+  recentVideos: [],
+  dailyUsage: {}
 };
 
 // Initialize settings on installation
@@ -85,18 +88,64 @@ if (chrome.alarms) {
 // Message listener to accumulate usage safely
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "addUsage") {
-    chrome.storage.local.get(['monthlyUsage', 'totalVideosTracked'], (data) => {
+    chrome.storage.local.get(['monthlyUsage', 'totalSavedMB', 'totalVideosTracked', 'recentVideos', 'dailyUsage'], (data) => {
       const currentUsage = data.monthlyUsage || 0;
       const newUsage = currentUsage + request.megabytes;
+      
+      const currentSaved = data.totalSavedMB || 0;
+      const newSaved = currentSaved + (request.savedMegabytes || 0);
+
       const videosTracked = (data.totalVideosTracked || 0) + (request.isVideoStart ? 1 : 0);
       
-      const updateData = { monthlyUsage: newUsage };
+      // Update rolling recent videos log (max 10 entries)
+      let list = data.recentVideos || [];
+      const videoId = request.videoId || "unknown";
+      
+      if (request.isVideoStart) {
+        // First tick of this video: prepend new entry
+        const newVideo = {
+          id: videoId,
+          title: request.videoTitle || "Unknown Video",
+          resolution: request.activeResolution || "720p",
+          usageMB: request.megabytes || 0,
+          savedMB: request.savedMegabytes || 0,
+          timestamp: Date.now()
+        };
+        list.unshift(newVideo);
+        if (list.length > 10) list = list.slice(0, 10);
+      } else if (list.length > 0 && list[0].id === videoId) {
+        // Subsequent tick: update active video totals
+        list[0].usageMB += request.megabytes;
+        list[0].savedMB += (request.savedMegabytes || 0);
+        if (request.activeResolution) {
+          list[0].resolution = request.activeResolution;
+        }
+      }
+      
+      // Update daily usage buckets
+      const daily = data.dailyUsage || {};
+      const dateKey = new Date().toLocaleDateString('en-CA'); // Format: YYYY-MM-DD
+      daily[dateKey] = (daily[dateKey] || 0) + request.megabytes;
+      
+      // Keep maximum of 30 days history to prevent storage bloating
+      const keys = Object.keys(daily).sort();
+      if (keys.length > 30) {
+        delete daily[keys[0]];
+      }
+
+      const updateData = {
+        monthlyUsage: newUsage,
+        totalSavedMB: newSaved,
+        recentVideos: list,
+        dailyUsage: daily
+      };
+      
       if (request.isVideoStart) {
         updateData.totalVideosTracked = videosTracked;
       }
 
       chrome.storage.local.set(updateData, () => {
-        sendResponse({ success: true, newUsage });
+        sendResponse({ success: true, newUsage, newSaved });
       });
     });
     return true; // Keep message channel open

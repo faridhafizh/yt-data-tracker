@@ -12,7 +12,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
   border-radius: 16px !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
-  font-family: 'Roboto', 'Inter', sans-serif !important;
+  font-family: "SF Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace !important;
   color: #f1f1f1 !important;
   padding: 14px !important;
   user-select: none;
@@ -134,6 +134,20 @@
   background-color: rgba(0, 180, 255, 0.12) !important;
   color: #33bfff !important;
   border: 1px solid rgba(0, 180, 255, 0.2) !important;
+}
+
+.yt-widget-badge.savings-badge {
+  background-color: rgba(46, 204, 113, 0.12) !important;
+  color: #2ecc71 !important;
+  border: 1px solid rgba(46, 204, 113, 0.2) !important;
+  font-weight: 700 !important;
+  animation: yt-savings-pulse 2s infinite ease-in-out !important;
+}
+
+@keyframes yt-savings-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.03); filter: drop-shadow(0 0 3px rgba(46, 204, 113, 0.3)); }
+  100% { transform: scale(1); }
 }
 
 .yt-widget-badge.warning-badge {

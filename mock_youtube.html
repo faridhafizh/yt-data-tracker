@@ -8,7 +8,7 @@
     body {
       background: #111;
       color: #fff;
-      font-family: 'Roboto', 'Inter', sans-serif;
+      font-family: "SF Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
       margin: 0;
       padding: 30px;
       display: flex;
@@ -80,7 +80,7 @@
     }
     pre {
       margin: 0;
-      font-family: monospace;
+      font-family: "SF Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
       color: #33bfff;
       font-size: 12px;
       white-space: pre-wrap;
@@ -100,12 +100,42 @@
         "4K": 20000
       },
       monthlyLimit: 50,
-      monthlyUsage: 12000, // 12GB used
+      monthlyUsage: 12450, // ~12GB used
+      totalSavedMB: 1980, // ~1.9GB saved
+      referenceResolution: "1080p",
       showFloatingUI: true,
       widgetPosition: null,
       widgetMinimized: false,
-      widgetWidth: null
+      widgetWidth: null,
+      recentVideos: [
+        {
+          id: "dQw4w9WgXcQ",
+          title: "Rick Astley - Never Gonna Give You Up (Official Music Video)",
+          resolution: "480p",
+          usageMB: 120.4,
+          savedMB: 480.0,
+          timestamp: Date.now() - 3600 * 1000 * 2 // 2 hours ago
+        },
+        {
+          id: "3tmd-ClpJkA",
+          title: "Lo-Fi Beats for Studying & Coding 🎧",
+          resolution: "360p",
+          usageMB: 310.8,
+          savedMB: 1900.5,
+          timestamp: Date.now() - 3600 * 1000 * 24 // 1 day ago
+        }
+      ],
+      dailyUsage: {}
     };
+
+    // Populate dailyUsage with dynamic mock data for the last 7 calendar days
+    const now = new Date();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date();
+      d.setDate(now.getDate() - i);
+      const dateKey = d.toLocaleDateString('en-CA');
+      mockStorage.dailyUsage[dateKey] = 200 + Math.random() * 600;
+    }
 
     function updateStorageDisplay() {
       const display = document.getElementById('storage-data');
@@ -151,12 +181,48 @@
         }
       },
       runtime: {
+        id: "mock-extension-id",
         sendMessage: function(message, callback) {
           if (message.action === "addUsage") {
             mockStorage.monthlyUsage += message.megabytes;
+            mockStorage.totalSavedMB = (mockStorage.totalSavedMB || 0) + (message.savedMegabytes || 0);
+            
+            // Simulating dailyUsage updates in sandbox
+            const dateKey = new Date().toLocaleDateString('en-CA');
+            mockStorage.dailyUsage[dateKey] = (mockStorage.dailyUsage[dateKey] || 0) + message.megabytes;
+            
+            // Simulating recentVideos list FIFO updates
+            let list = mockStorage.recentVideos || [];
+            const videoId = message.videoId || "unknown";
+            
+            if (message.isVideoStart) {
+              const newVideo = {
+                id: videoId,
+                title: message.videoTitle || "Unknown Video",
+                resolution: message.activeResolution || "720p",
+                usageMB: message.megabytes || 0,
+                savedMB: message.savedMegabytes || 0,
+                timestamp: Date.now()
+              };
+              list.unshift(newVideo);
+              if (list.length > 10) list = list.slice(0, 10);
+            } else if (list.length > 0 && list[0].id === videoId) {
+              list[0].usageMB += message.megabytes;
+              list[0].savedMB += (message.savedMegabytes || 0);
+              if (message.activeResolution) {
+                list[0].resolution = message.activeResolution;
+              }
+            }
+            mockStorage.recentVideos = list;
+
             setTimeout(() => {
               updateStorageDisplay();
-              if (callback) callback({ newUsage: mockStorage.monthlyUsage });
+              if (callback) {
+                callback({
+                  newUsage: mockStorage.monthlyUsage,
+                  newSaved: mockStorage.totalSavedMB
+                });
+              }
             }, 0);
           }
         }

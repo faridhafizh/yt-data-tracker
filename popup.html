@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Data Usage Detector</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="popup-container">
+    <!-- Header -->
+    <div class="popup-header">
+      <img src="icons/icon48.png" alt="YouTube Data Detector Logo" class="popup-logo-img">
+      <div>
+        <h1>YouTube Data Detector</h1>
+        <p>Manifest V3 Extension</p>
+      </div>
+    </div>
+
+    <!-- Live Meter Circular Card -->
+    <div class="dashboard-card">
+      <div class="meter-wrapper">
+        <svg class="meter-svg" width="140" height="140">
+          <defs>
+            <linearGradient id="cyan-blue-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#33bfff" />
+              <stop offset="100%" stop-color="#007aff" />
+            </linearGradient>
+            <linearGradient id="warning-orange-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffa500" />
+              <stop offset="100%" stop-color="#ff6a00" />
+            </linearGradient>
+            <linearGradient id="critical-red-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ff4e4e" />
+              <stop offset="100%" stop-color="#d60000" />
+            </linearGradient>
+          </defs>
+          <circle class="meter-bg" cx="70" cy="70" r="58"></circle>
+          <circle class="meter-fill" id="meter-fill" cx="70" cy="70" r="58"></circle>
+        </svg>
+        <div class="meter-content">
+          <span class="meter-value" id="disp-usage">0.0</span>
+          <span class="meter-unit">GB Used</span>
+          <span class="meter-pct" id="disp-pct">0.0%</span>
+        </div>
+      </div>
+      <p class="dashboard-desc">Quota Limit: <strong id="disp-limit">50 GB</strong></p>
+    </div>
+
+    <!-- Quick Options -->
+    <div class="quick-settings">
+      <div class="setting-label">
+        <span class="setting-title">Floating Widget</span>
+        <span class="setting-desc">Show overlay on YouTube videos</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="toggle-floating-ui" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <!-- Accordion 1: Quota Settings -->
+    <div class="accordion" id="accordion-quota">
+      <div class="accordion-header">
+        <span>Quota & Limit Settings</span>
+        <svg class="accordion-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </div>
+      <div class="accordion-content">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="input-limit">Monthly Limit</label>
+            <div class="input-container">
+              <input type="number" id="input-limit" min="0.1" step="0.5" value="50">
+              <span class="input-unit">GB</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="input-reset-day">Reset Day</label>
+            <div class="input-container">
+              <input type="number" id="input-reset-day" min="1" max="31" value="1">
+              <span class="input-unit">DAY</span>
+            </div>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-secondary btn-danger" id="btn-reset-counter" title="Clear accumulated monthly usage data">
+            Reset Data
+          </button>
+          <button class="btn btn-primary" id="btn-save-quota">
+            Save Quota
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accordion 2: Bitrate Config -->
+    <div class="accordion" id="accordion-bitrates">
+      <div class="accordion-header">
+        <span>Custom Bitrates (kbps)</span>
+        <svg class="accordion-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </div>
+      <div class="accordion-content">
+        <div class="bitrate-list" id="bitrate-inputs-list">
+          <!-- Dynamic inputs generated in popup.js -->
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-secondary" id="btn-default-bitrates">
+            Defaults
+          </button>
+          <button class="btn btn-primary" id="btn-save-bitrates">
+            Save Bitrates
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accordion 3: Statistics -->
+    <div class="accordion" id="accordion-stats">
+      <div class="accordion-header">
+        <span>Usage Statistics</span>
+        <svg class="accordion-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </div>
+      <div class="accordion-content">
+        <div class="stats-grid">
+          <div class="stat-item">
+            <div class="stat-val" id="stat-videos">0</div>
+            <div class="stat-lbl">Videos Tracked</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-val" id="stat-avg">0 MB</div>
+            <div class="stat-lbl">Avg / Video</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom toast confirmation box -->
+    <div class="toast-msg" id="toast-save-msg">Changes Saved!</div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

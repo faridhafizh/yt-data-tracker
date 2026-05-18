@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Mock YouTube Data Usage Detector Test</title>
+  <link rel="stylesheet" href="content.css">
+  <style>
+    body {
+      background: #111;
+      color: #fff;
+      font-family: 'Roboto', 'Inter', sans-serif;
+      margin: 0;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    h1 {
+      font-size: 24px;
+      margin-bottom: 5px;
+      color: #f1f1f1;
+    }
+    p {
+      color: #aaa;
+      margin-bottom: 25px;
+      font-size: 14px;
+    }
+    #movie_player {
+      position: relative;
+      width: 720px;
+      height: 405px;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .controls {
+      margin-top: 25px;
+      display: flex;
+      gap: 15px;
+    }
+    button {
+      padding: 10px 20px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    button:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    #storage-display {
+      margin-top: 30px;
+      padding: 15px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      width: 720px;
+      box-sizing: border-box;
+    }
+    .storage-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #888;
+      margin-bottom: 8px;
+    }
+    pre {
+      margin: 0;
+      font-family: monospace;
+      color: #33bfff;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+  </style>
+  <script>
+    // Mock chrome storage with initial defaults
+    const mockStorage = {
+      bitrates: {
+        "144p": 100,
+        "240p": 300,
+        "360p": 700,
+        "480p": 1000,
+        "720p": 2500,
+        "1080p": 5000,
+        "1440p": 8000,
+        "4K": 20000
+      },
+      monthlyLimit: 50,
+      monthlyUsage: 12000, // 12GB used
+      showFloatingUI: true,
+      widgetPosition: null,
+      widgetMinimized: false,
+      widgetWidth: null
+    };
+
+    function updateStorageDisplay() {
+      const display = document.getElementById('storage-data');
+      if (display) {
+        display.textContent = JSON.stringify(mockStorage, null, 2);
+      }
+    }
+
+    window.chrome = {
+      storage: {
+        local: {
+          get: function(keys, callback) {
+            const result = {};
+            keys.forEach(key => {
+              result[key] = mockStorage[key];
+            });
+            setTimeout(() => {
+              callback(result);
+              updateStorageDisplay();
+            }, 0);
+          },
+          set: function(items, callback) {
+            Object.assign(mockStorage, items);
+            setTimeout(() => {
+              updateStorageDisplay();
+              if (callback) callback();
+              
+              // Trigger storage onChanged listeners to simulate dynamic state updates
+              const changes = {};
+              for (let key in items) {
+                changes[key] = { newValue: items[key] };
+              }
+              if (window.chrome.onChangedListener) {
+                window.chrome.onChangedListener(changes, 'local');
+              }
+            }, 0);
+          }
+        },
+        onChanged: {
+          addListener: function(listener) {
+            window.chrome.onChangedListener = listener;
+          }
+        }
+      },
+      runtime: {
+        sendMessage: function(message, callback) {
+          if (message.action === "addUsage") {
+            mockStorage.monthlyUsage += message.megabytes;
+            setTimeout(() => {
+              updateStorageDisplay();
+              if (callback) callback({ newUsage: mockStorage.monthlyUsage });
+            }, 0);
+          }
+        }
+      }
+    };
+
+    // Mock path logic for watchlist
+    Object.defineProperty(window, 'location', {
+      value: {
+        pathname: '/watch',
+        search: '?v=dQw4w9WgXcQ',
+        reload: () => window.location.href = window.location.href
+      },
+      writable: true
+    });
+  </script>
+</head>
+<body>
+  <h1>Mock YouTube Watch Player Environment</h1>
+  <p>Simulating Chrome Extension content script load on watch page</p>
+
+  <div id="movie_player">
+    <!-- Mock video segment source -->
+    <video class="html5-main-video" src="https://www.w3schools.com/html/mov_bbb.mp4" controls autoplay loop muted></video>
+  </div>
+
+  <div class="controls">
+    <button onclick="toggleWidgetState()">Minimize / Expand Widget</button>
+    <button onclick="resetPositionAndSize()">Reset Saved Pos & Size</button>
+  </div>
+
+  <div id="storage-display">
+    <div class="storage-title">chrome.storage.local State (Live)</div>
+    <pre id="storage-data">Loading...</pre>
+  </div>
+
+  <script src="content.js"></script>
+  <script>
+    function toggleWidgetState() {
+      const widget = document.getElementById('yt-kuota-widget');
+      if (widget) {
+        const current = widget.classList.contains('minimized');
+        chrome.storage.local.set({ widgetMinimized: !current });
+      }
+    }
+    function resetPositionAndSize() {
+      chrome.storage.local.set({ widgetPosition: null, widgetWidth: null });
+      setTimeout(() => {
+        window.location.reload();
+      }, 100);
+    }
+    
+    // Initial display update
+    setTimeout(updateStorageDisplay, 200);
+  </script>
+</body>
+</html>

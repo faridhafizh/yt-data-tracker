@@ -1,0 +1,319 @@
+/* Injected YouTube Data Usage Widget Styles */
+
+.yt-data-widget {
+  position: absolute;
+  bottom: 80px;
+  right: 24px;
+  z-index: 2001; /* Above YouTube's player controls but below full menus */
+  width: var(--widget-width, 260px) !important;
+  background: rgba(18, 18, 18, 0.72) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+  font-family: 'Roboto', 'Inter', sans-serif !important;
+  color: #f1f1f1 !important;
+  padding: 14px !important;
+  user-select: none;
+  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease !important;
+  box-sizing: border-box !important;
+  opacity: 1;
+}
+
+/* Glassmorphism Hover Effect */
+.yt-data-widget:hover {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Warnings and Over-limit States */
+.yt-data-widget.quota-warning {
+  border-color: rgba(255, 75, 75, 0.4) !important;
+  box-shadow: 0 8px 32px rgba(255, 75, 75, 0.15), 0 0 10px rgba(255, 75, 75, 0.05) !important;
+}
+
+.yt-data-widget.quota-critical {
+  border-color: rgba(255, 50, 50, 0.8) !important;
+  box-shadow: 0 8px 32px rgba(255, 50, 50, 0.3), 0 0 15px rgba(255, 50, 50, 0.15) !important;
+  animation: yt-widget-pulse-border 2s infinite ease-in-out;
+}
+
+@keyframes yt-widget-pulse-border {
+  0% { border-color: rgba(255, 50, 50, 0.6); }
+  50% { border-color: rgba(255, 50, 50, 1); }
+  100% { border-color: rgba(255, 50, 50, 0.6); }
+}
+
+/* Header Section */
+.yt-widget-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 12px !important;
+  cursor: move !important; /* Visual cue for dragging */
+  padding-bottom: 6px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+.yt-widget-drag-handle {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.8px !important;
+  font-weight: 700 !important;
+  color: rgba(255, 255, 255, 0.45) !important;
+}
+
+.yt-widget-drag-dots {
+  display: grid !important;
+  grid-template-columns: repeat(2, 3px) !important;
+  gap: 2px !important;
+}
+
+.yt-widget-drag-dots span {
+  width: 3px !important;
+  height: 3px !important;
+  background-color: rgba(255, 255, 255, 0.3) !important;
+  border-radius: 50% !important;
+}
+
+.yt-widget-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.yt-widget-btn {
+  background: none !important;
+  border: none !important;
+  cursor: pointer !important;
+  padding: 4px !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: rgba(255, 255, 255, 0.5) !important;
+  transition: background-color 0.2s, color 0.2s !important;
+  width: 22px !important;
+  height: 22px !important;
+}
+
+.yt-widget-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+
+/* Badges section */
+.yt-widget-badges {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  margin-bottom: 12px !important;
+}
+
+.yt-widget-badge {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.8) !important;
+  text-transform: uppercase !important;
+}
+
+.yt-widget-badge.quality-badge {
+  background-color: rgba(255, 0, 0, 0.15) !important;
+  color: #ff4e4e !important;
+  border: 1px solid rgba(255, 0, 0, 0.2) !important;
+}
+
+.yt-widget-badge.speed-badge {
+  background-color: rgba(0, 180, 255, 0.12) !important;
+  color: #33bfff !important;
+  border: 1px solid rgba(0, 180, 255, 0.2) !important;
+}
+
+.yt-widget-badge.warning-badge {
+  background-color: rgba(255, 150, 0, 0.15) !important;
+  color: #ffa500 !important;
+  border: 1px solid rgba(255, 150, 0, 0.2) !important;
+  font-weight: 900 !important;
+}
+
+/* Main Counters */
+.yt-widget-display {
+  text-align: center !important;
+  margin-bottom: 12px !important;
+}
+
+.yt-widget-counter-title {
+  font-size: 10px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.6px !important;
+  color: rgba(255, 255, 255, 0.4) !important;
+  margin-bottom: 2px !important;
+}
+
+.yt-widget-counter {
+  font-size: 26px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  font-variant-numeric: tabular-nums !important; /* Stop numbers jumping */
+  letter-spacing: -0.5px !important;
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: center !important;
+  gap: 2px !important;
+}
+
+.yt-widget-counter-decimal {
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: rgba(255, 255, 255, 0.8) !important;
+}
+
+.yt-widget-counter-unit {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  color: rgba(255, 255, 255, 0.5) !important;
+  margin-left: 2px !important;
+}
+
+.yt-widget-total-est {
+  font-size: 11px !important;
+  color: rgba(255, 255, 255, 0.55) !important;
+  margin-top: 4px !important;
+}
+
+.yt-widget-total-est strong {
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-weight: 600 !important;
+}
+
+/* Budget Quota Meter */
+.yt-widget-budget-container {
+  margin-top: 8px !important;
+}
+
+.yt-widget-budget-labels {
+  display: flex !important;
+  justify-content: space-between !important;
+  font-size: 9.5px !important;
+  color: rgba(255, 255, 255, 0.45) !important;
+  margin-bottom: 4px !important;
+}
+
+.yt-widget-budget-bar {
+  height: 5px !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-radius: 3px !important;
+  overflow: hidden !important;
+}
+
+.yt-widget-budget-fill {
+  height: 100% !important;
+  width: 0% !important;
+  background: linear-gradient(90deg, #33bfff, #007aff) !important;
+  border-radius: 3px !important;
+  transition: width 0.4s ease, background-color 0.4s ease !important;
+}
+
+.yt-widget-budget-fill.warning {
+  background: linear-gradient(90deg, #ffa500, #ff6a00) !important;
+}
+
+.yt-widget-budget-fill.critical {
+  background: linear-gradient(90deg, #ff4e4e, #d60000) !important;
+}
+
+/* Minimized State */
+.yt-data-widget.minimized {
+  width: 44px !important;
+  height: 44px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  bottom: 80px !important;
+  right: 24px !important;
+  overflow: hidden !important;
+}
+
+.yt-data-widget.minimized:hover {
+  transform: scale(1.08) !important;
+}
+
+.yt-data-widget.minimized .yt-widget-header,
+.yt-data-widget.minimized .yt-widget-badges,
+.yt-data-widget.minimized .yt-widget-display,
+.yt-data-widget.minimized .yt-widget-budget-container {
+  display: none !important;
+}
+
+.yt-widget-minimized-icon {
+  display: none !important;
+  color: #ff4e4e !important;
+  width: 22px !important;
+  height: 22px !important;
+  transition: color 0.3s ease !important;
+}
+
+.yt-data-widget.minimized .yt-widget-minimized-icon {
+  display: block !important;
+  animation: yt-icon-pulse 3s infinite ease-in-out !important;
+}
+
+.yt-data-widget.minimized.counting .yt-widget-minimized-icon {
+  color: #33bfff !important;
+}
+
+@keyframes yt-icon-pulse {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.05); opacity: 1; filter: drop-shadow(0 0 4px rgba(0, 180, 255, 0.4)); }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+/* Hide widget when native controls are hidden (immersion) or in full-screen if user configures so */
+.ytp-autohide .yt-data-widget {
+  opacity: 0.15;
+}
+.ytp-autohide .yt-data-widget:hover {
+  opacity: 1;
+}
+
+/* Resize Handle */
+.yt-widget-resize-handle {
+  position: absolute !important;
+  bottom: 0 !important;
+  right: 0 !important;
+  width: 14px !important;
+  height: 14px !important;
+  cursor: se-resize !important;
+  background: transparent !important;
+  z-index: 10 !important;
+}
+
+.yt-widget-resize-handle::after {
+  content: '' !important;
+  position: absolute !important;
+  bottom: 4px !important;
+  right: 4px !important;
+  width: 6px !important;
+  height: 6px !important;
+  border-right: 2px solid rgba(255, 255, 255, 0.3) !important;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.3) !important;
+  transition: border-color 0.2s ease !important;
+}
+
+.yt-widget-resize-handle:hover::after {
+  border-color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.yt-data-widget.minimized .yt-widget-resize-handle {
+  display: none !important;
+}

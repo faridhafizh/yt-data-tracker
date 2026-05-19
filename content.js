@@ -36,6 +36,8 @@ let dragStartX = 0;
 let dragStartY = 0;
 let isDragging = false;
 let trackingDeltaThreshold = 3; // Seconds. If elapsed > threshold, treat as seek
+let lastSpeedTickTime = 0;
+let currentSpeedMBs = 0;
 
 // Load settings and initialize
 // Helper to check if the extension context has been invalidated (e.g. extension updated/reloaded)
@@ -58,6 +60,8 @@ function cleanup() {
     clearInterval(trackingInterval);
     trackingInterval = null;
   }
+  lastSpeedTickTime = 0;
+  currentSpeedMBs = 0;
   removeWidget();
 }
 
@@ -225,6 +229,8 @@ function resetSession() {
   sessionUsage = 0;
   sessionSaved = 0;
   estimatedTotalMB = 0;
+  currentSpeedMBs = 0;
+  lastSpeedTickTime = 0;
   if (activeVideo) {
     lastTime = activeVideo.currentTime;
   }
@@ -242,6 +248,16 @@ function getResolutionKey(height) {
   if (height >= 360) return "360p";
   if (height >= 240) return "240p";
   return "144p";
+}
+
+// Format real-time consumption speed nicely into dynamic KB/s or MB/s units
+function formatSpeed(mbPerSec) {
+  if (mbPerSec <= 0) return { value: "0.0", unit: "MB/s" };
+  if (mbPerSec < 0.1) {
+    const kbPerSec = mbPerSec * 1024;
+    return { value: kbPerSec.toFixed(0), unit: "KB/s" };
+  }
+  return { value: mbPerSec.toFixed(2), unit: "MB/s" };
 }
 
 // Recalculate estimated total size based on duration and active resolution
@@ -294,6 +310,8 @@ function trackPlaybackUsage() {
   if (!isPlaying) {
     // Keep lastTime updated even when paused to avoid huge jump on resume
     lastTime = activeVideo.currentTime;
+    currentSpeedMBs = 0;
+    updateWidgetUI();
     return;
   }
 
@@ -334,10 +352,23 @@ function trackPlaybackUsage() {
     deltaSavedMB = (elapsed * savingsKbps * 1000) / (8 * 1024 * 1024);
   }
 
+  // Calculate real-time elapsed to find download speed accurately
+  const now = Date.now();
+  let realElapsed = 1.0;
+  if (lastSpeedTickTime > 0) {
+    const diff = (now - lastSpeedTickTime) / 1000;
+    if (diff > 0 && diff < 2.0) {
+      realElapsed = diff;
+    }
+  }
+  lastSpeedTickTime = now;
+
   // Increment session counters
   sessionUsage += deltaMB;
   sessionSaved += deltaSavedMB;
   lastTime = currentTime;
+
+  currentSpeedMBs = deltaMB / realElapsed;
 
   // Report usage increment to background worker to accumulate globally
   const isVideoStart = sessionUsage === deltaMB; // Tag first tick of a video
@@ -422,6 +453,8 @@ function injectWidget() {
         <div class="yt-widget-counter-title">Watched Session</div>
         <div class="yt-widget-counter">
           <span id="yt-counter-int">0</span><span class="yt-widget-counter-decimal" id="yt-counter-dec">.00</span><span class="yt-widget-counter-unit">MB</span>
+          <span class="yt-widget-counter-divider">|</span>
+          <span id="yt-counter-speed">0.0</span><span id="yt-counter-speed-unit" class="yt-widget-counter-speed-unit">MB/s</span>
         </div>
         <div class="yt-widget-total-est" id="yt-display-total">Est. Total: <strong>0.00 MB</strong></div>
       </div>
@@ -632,8 +665,10 @@ function applySavedWidgetWidth() {
 
   if (settings.widgetWidth) {
     widget.style.setProperty('--widget-width', `${settings.widgetWidth}px`);
+    widget.style.setProperty('--widget-scale', settings.widgetWidth / 260);
   } else {
     widget.style.removeProperty('--widget-width');
+    widget.style.removeProperty('--widget-scale');
   }
 }
 
@@ -663,6 +698,23 @@ function setupResizing(widget) {
     startWidth = widgetRect.width;
     startX = e.clientX;
 
+    // Convert anchoring to left/top percentages immediately if using default right-bottom
+    if (widget.style.left === 'auto' || !widget.style.left) {
+      const leftPx = widgetRect.left - playerRect.left;
+      const topPx = widgetRect.top - playerRect.top;
+      
+      const pctX = (leftPx / playerRect.width) * 100;
+      const pctY = (topPx / playerRect.height) * 100;
+
+      widget.style.left = `${pctX}%`;
+      widget.style.top = `${pctY}%`;
+      widget.style.right = 'auto';
+      widget.style.bottom = 'auto';
+      
+      settings.widgetPosition = { pctX, pctY };
+      chrome.storage.local.set({ widgetPosition: settings.widgetPosition });
+    }
+
     widget.style.transition = 'none'; // Disable transition during resize
 
     function onMouseMove(moveEvent) {
@@ -676,10 +728,11 @@ function setupResizing(widget) {
       const widgetLeftInPlayer = widgetRect.left - playerRectLive.left;
       
       // Safety clamp so widget doesn't overflow to the right of the player
-      const maxAllowedWidth = Math.min(500, playerRectLive.width - widgetLeftInPlayer);
-      const finalWidth = Math.max(200, Math.min(newWidth, maxAllowedWidth));
+      const maxAllowedWidth = Math.min(600, playerRectLive.width - widgetLeftInPlayer);
+      const finalWidth = Math.max(160, Math.min(newWidth, maxAllowedWidth));
 
       widget.style.setProperty('--widget-width', `${finalWidth}px`);
+      widget.style.setProperty('--widget-scale', finalWidth / 260);
       settings.widgetWidth = finalWidth;
     }
 
@@ -745,6 +798,17 @@ function updateWidgetUI() {
   
   if (counterInt) counterInt.textContent = sessionInt;
   if (counterDec) counterDec.textContent = sessionDec;
+
+  // Update Speed Counter
+  const counterSpeed = widget.querySelector('#yt-counter-speed');
+  const counterSpeedUnit = widget.querySelector('#yt-counter-speed-unit');
+  if (counterSpeed) {
+    const formatted = formatSpeed(currentSpeedMBs);
+    counterSpeed.textContent = formatted.value;
+    if (counterSpeedUnit) {
+      counterSpeedUnit.textContent = formatted.unit;
+    }
+  }
 
   // 3. Update Estimated Total Size
   const totalDisplay = widget.querySelector('#yt-display-total');
